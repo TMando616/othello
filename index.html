@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>オセロゲーム</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #333;
+            margin: 0 0 20px 0;
+        }
+        .info {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+        .player-info {
+            padding: 10px 20px;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+        .player-info.active {
+            background: #667eea;
+            color: white;
+            transform: scale(1.1);
+        }
+        .board {
+            display: inline-grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-gap: 2px;
+            background: #2c5f2d;
+            padding: 10px;
+            border-radius: 10px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.3);
+        }
+        .cell {
+            width: 60px;
+            height: 60px;
+            background: #4a9d4f;
+            border: 1px solid #2c5f2d;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.2s;
+        }
+        .cell:hover {
+            background: #5cb862;
+        }
+        .cell.valid {
+            background: #7dd683;
+        }
+        .piece {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: all 0.4s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .piece.black {
+            background: radial-gradient(circle at 30% 30%, #555, #000);
+        }
+        .piece.white {
+            background: radial-gradient(circle at 30% 30%, #fff, #ccc);
+        }
+        .controls {
+            margin-top: 20px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .message {
+            margin-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            min-height: 25px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 オセロゲーム</h1>
+        <div class="info">
+            <div class="player-info" id="blackInfo">
+                ⚫ 黒: <span id="blackCount">2</span>
+            </div>
+            <div class="player-info" id="whiteInfo">
+                ⚪ 白: <span id="whiteCount">2</span>
+            </div>
+        </div>
+        <div class="board" id="board"></div>
+        <div class="controls">
+            <button onclick="resetGame()">ゲームリセット</button>
+        </div>
+        <div class="message" id="message"></div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 8;
+        let board = [];
+        let currentPlayer = 'black';
+        const directions = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+
+        function initGame() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
+            board[3][3] = 'white';
+            board[3][4] = 'black';
+            board[4][3] = 'black';
+            board[4][4] = 'white';
+            currentPlayer = 'black';
+            renderBoard();
+            updateInfo();
+        }
+
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    
+                    if (board[row][col]) {
+                        const piece = document.createElement('div');
+                        piece.className = `piece ${board[row][col]}`;
+                        cell.appendChild(piece);
+                    } else if (isValidMove(row, col, currentPlayer)) {
+                        cell.classList.add('valid');
+                    }
+                    
+                    cell.onclick = () => handleCellClick(row, col);
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function isValidMove(row, col, player) {
+            if (board[row][col] !== null) return false;
+            
+            const opponent = player === 'black' ? 'white' : 'black';
+            
+            for (let [dx, dy] of directions) {
+                let x = row + dx;
+                let y = col + dy;
+                let hasOpponent = false;
+                
+                while (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) {
+                    if (board[x][y] === null) break;
+                    if (board[x][y] === opponent) {
+                        hasOpponent = true;
+                    } else if (board[x][y] === player) {
+                        if (hasOpponent) return true;
+                        break;
+                    }
+                    x += dx;
+                    y += dy;
+                }
+            }
+            return false;
+        }
+
+        function flipPieces(row, col, player) {
+            const opponent = player === 'black' ? 'white' : 'black';
+            const toFlip = [];
+            
+            for (let [dx, dy] of directions) {
+                let x = row + dx;
+                let y = col + dy;
+                let tempFlip = [];
+                
+                while (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) {
+                    if (board[x][y] === null) break;
+                    if (board[x][y] === opponent) {
+                        tempFlip.push([x, y]);
+                    } else if (board[x][y] === player) {
+                        toFlip.push(...tempFlip);
+                        break;
+                    }
+                    x += dx;
+                    y += dy;
+                }
+            }
+            
+            for (let [x, y] of toFlip) {
+                board[x][y] = player;
+            }
+        }
+
+        function handleCellClick(row, col) {
+            if (!isValidMove(row, col, currentPlayer)) {
+                return;
+            }
+            
+            board[row][col] = currentPlayer;
+            flipPieces(row, col, currentPlayer);
+            
+            currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+            
+            if (!hasValidMoves(currentPlayer)) {
+                currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+                if (!hasValidMoves(currentPlayer)) {
+                    endGame();
+                    return;
+                }
+                showMessage(`${currentPlayer === 'black' ? '黒' : '白'}はパスです`);
+            }
+            
+            renderBoard();
+            updateInfo();
+        }
+
+        function hasValidMoves(player) {
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (isValidMove(row, col, player)) return true;
+                }
+            }
+            return false;
+        }
+
+        function updateInfo() {
+            let blackCount = 0, whiteCount = 0;
+            
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] === 'black') blackCount++;
+                    if (board[row][col] === 'white') whiteCount++;
+                }
+            }
+            
+            document.getElementById('blackCount').textContent = blackCount;
+            document.getElementById('whiteCount').textContent = whiteCount;
+            
+            document.getElementById('blackInfo').classList.toggle('active', currentPlayer === 'black');
+            document.getElementById('whiteInfo').classList.toggle('active', currentPlayer === 'white');
+        }
+
+        function endGame() {
+            let blackCount = 0, whiteCount = 0;
+            
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    if (board[row][col] === 'black') blackCount++;
+                    if (board[row][col] === 'white') whiteCount++;
+                }
+            }
+            
+            let result;
+            if (blackCount > whiteCount) {
+                result = `⚫ 黒の勝利! (${blackCount} - ${whiteCount})`;
+            } else if (whiteCount > blackCount) {
+                result = `⚪ 白の勝利! (${whiteCount} - ${blackCount})`;
+            } else {
+                result = `引き分け! (${blackCount} - ${whiteCount})`;
+            }
+            
+            showMessage(result);
+        }
+
+        function showMessage(text) {
+            document.getElementById('message').textContent = text;
+            setTimeout(() => {
+                document.getElementById('message').textContent = '';
+            }, 3000);
+        }
+
+        function resetGame() {
+            initGame();
+            document.getElementById('message').textContent = '';
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
